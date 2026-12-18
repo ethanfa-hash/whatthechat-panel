@@ -42,15 +42,20 @@ jobs:
           ln -s "$(command -v pwsh)" bin/powershell
           echo "$PWD/bin" >> "$GITHUB_PATH"
       - name: Traer los datos anteriores
-        run: node nube/baja.js "https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/datos.enc" trabajo
+        run: node nube/baja.js "https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/datos.enc" trabajo | sed -E "s/[0-9]{3,}/…/g"
       - name: Leer las plataformas
-        run: node trabajo/panel/vigila.js
+        # El repositorio es público y su registro también: no se escribe ninguna cifra, solo si ha ido bien o el error.
+        run: |
+          set -o pipefail
+          node trabajo/panel/vigila.js > trabajo/registro.txt 2>&1 && r=0 || r=$?
+          grep -E "ERROR|Error" trabajo/registro.txt | sed -E 's/[0-9]{3,}/…/g' || true
+          [ $r -eq 0 ] && echo "Lectura correcta." || { echo "::error::La lectura ha fallado"; exit $r; }
       - name: Cifrar y montar la web
         run: |
           set -e
           mkdir -p sitio
           cp web/* sitio/
-          node nube/sube.js trabajo sitio/datos.enc
+          node nube/sube.js trabajo sitio/datos.enc > /dev/null
       - uses: actions/upload-pages-artifact@v3
         with:
           path: sitio
