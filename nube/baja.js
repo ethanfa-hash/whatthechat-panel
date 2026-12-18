@@ -8,7 +8,7 @@ const fs = require('fs'), path = require('path'), {descifra, limpia} = require('
   let txt = null;
   try { const r = await fetch(url + '?t=' + Date.now(), {cache: 'no-store'}); if (r.ok) txt = await r.text(); } catch (e) {}
   const origen = txt ? 'web' : 'semilla';
-  if (!txt) txt = fs.readFileSync(path.join(__dirname, 'semilla.enc'), 'utf8');
+  if (!txt) txt = fs.readFileSync(path.join(__dirname, '..', 'semilla.enc'), 'utf8');
   let datos; try { datos = descifra(txt, pass); } catch (e) { throw new Error('no se pueden descifrar los datos de la ' + origen + ': el secreto PANEL_CLAVE no coincide con la contraseña de nube.local.json'); }
   for (const [f, contenido] of Object.entries(datos.archivos)) { const p = path.join(destino, f); fs.mkdirSync(path.dirname(p), {recursive: true}); fs.writeFileSync(p, contenido, 'utf8'); }
   console.log('Datos traídos de la ' + origen + ' (' + Object.keys(datos.archivos).length + ' archivos, leídos ' + datos.cuando + ').');
