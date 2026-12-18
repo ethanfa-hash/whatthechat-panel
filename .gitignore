@@ -1,0 +1,6 @@
+# Nunca se suben claves ni datos sin cifrar
+*.local.*
+claves*.json
+trabajo/
+sitio/
+*.csv

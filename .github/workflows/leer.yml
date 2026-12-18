@@ -1,0 +1,68 @@
+# Cada hora: lee YouTube, YouTube Studio, Facebook e Instagram con las APIs oficiales y publica la web del panel.
+# No necesita el PC ni la app de Claude. Las claves están en los secretos del repositorio (Settings > Secrets > Actions).
+name: Leer estadísticas
+on:
+  schedule:
+    - cron: '7 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+  actions: write
+concurrency:
+  group: leer
+  cancel-in-progress: false
+env:
+  TZ: Europe/Madrid
+  PANEL_CLAVE: ${{ secrets.PANEL_CLAVE }}
+jobs:
+  leer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Preparar claves y carpeta de trabajo
+        env:
+          CLAVES_JSON: ${{ secrets.CLAVES_JSON }}
+          NTFY_TEMA: ${{ secrets.NTFY_TEMA }}
+        run: |
+          set -e
+          mkdir -p trabajo/panel/lecturas bin
+          cp panel/*.js panel/aviso.ps1 panel/icono.png trabajo/panel/
+          printf '%s' "$CLAVES_JSON" > trabajo/claves.local.json
+          node -e "JSON.parse(require('fs').readFileSync('trabajo/claves.local.json','utf8'))" || { echo '::error::El secreto CLAVES_JSON no es un JSON válido'; exit 1; }
+          if [ -n "$NTFY_TEMA" ]; then printf '%s' "$NTFY_TEMA" > trabajo/ntfy_tema.local.txt; fi
+          # Los avisos usan aviso.ps1 con «powershell»; en Linux se llama pwsh.
+          ln -s "$(command -v pwsh)" bin/powershell
+          echo "$PWD/bin" >> "$GITHUB_PATH"
+      - name: Traer los datos anteriores
+        run: node nube/baja.js "https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/datos.enc" trabajo
+      - name: Leer las plataformas
+        run: node trabajo/panel/vigila.js
+      - name: Cifrar y montar la web
+        run: |
+          set -e
+          mkdir -p sitio
+          cp web/* sitio/
+          node nube/sube.js trabajo sitio/datos.enc
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: sitio
+      - uses: actions/deploy-pages@v4
+      - name: Avisar si algo ha fallado
+        if: failure()
+        env:
+          NTFY_TEMA: ${{ secrets.NTFY_TEMA }}
+        run: |
+          [ -n "$NTFY_TEMA" ] && curl -s -H "Title: WhatTheChat" -H "Priority: high" -d "⚠️ La lectura de estadísticas en la nube ha fallado. Mira GitHub > Actions." "https://ntfy.sh/$NTFY_TEMA" > /dev/null || true
+      - name: Mantener activa la tarea (GitHub la para tras 60 días sin cambios)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/leer.yml/enable" > /dev/null || true
