@@ -42,7 +42,9 @@ jobs:
           ln -s "$(command -v pwsh)" bin/powershell
           echo "$PWD/bin" >> "$GITHUB_PATH"
       - name: Traer los datos anteriores
-        run: node nube/baja.js "https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/datos.enc" trabajo | sed -E "s/[0-9]{3,}/…/g"
+        run: |
+          set -o pipefail
+          node nube/baja.js "https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/datos.enc" trabajo 2>&1 | sed -E "s/[0-9]{3,}/…/g" | while IFS= read -r l; do case "$l" in *ERROR*) echo "::error::$l";; *) echo "$l";; esac; done
       - name: Leer las plataformas
         # El repositorio es público y su registro también: no se escribe ninguna cifra, solo si ha ido bien o el error.
         run: |

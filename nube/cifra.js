@@ -2,6 +2,7 @@
 const crypto = require('crypto'), zlib = require('zlib');
 const ITER = 200000;
 const clave = (pass, sal) => crypto.pbkdf2Sync(pass, sal, ITER, 32, 'sha256');
+exports.limpia = (p) => String(p || '').trim().replace(/^["'«]+|["'»]+$/g, '').trim();
 exports.cifra = (obj, pass) => {
   const sal = crypto.randomBytes(16), iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', clave(pass, sal), iv);
   const datos = Buffer.concat([c.update(zlib.gzipSync(Buffer.from(JSON.stringify(obj)))), c.final(), c.getAuthTag()]);
