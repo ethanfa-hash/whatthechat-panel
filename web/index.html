@@ -1048,7 +1048,7 @@ function pideClaveNube(error) {
         h('h2', {class: 'title2', style: 'margin:0'}, 'WhatTheChat'),
         h('p', {class: 'foot', style: 'margin:0'}, error || 'Escribe la contraseña del panel. Solo se pide una vez en este dispositivo.'),
         campo, h('button', {type: 'submit', class: 'btn'}, 'Entrar')));
-    caja.addEventListener('submit', (e) => { e.preventDefault(); if (!campo.value) return; caja.remove(); ok(campo.value); });
+    caja.addEventListener('submit', (e) => { e.preventDefault(); const v = campo.value.trim().replace(/^["'«]+|["'»]+$/g, '').trim(); if (!v) return; caja.remove(); ok(v); });
     document.body.append(caja); setTimeout(() => campo.focus(), 50);
   });
 }
