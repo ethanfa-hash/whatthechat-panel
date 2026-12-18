@@ -48,8 +48,8 @@ jobs:
         run: |
           set -o pipefail
           node trabajo/panel/vigila.js > trabajo/registro.txt 2>&1 && r=0 || r=$?
-          grep -E "ERROR|Error" trabajo/registro.txt | sed -E 's/[0-9]{3,}/…/g' || true
-          [ $r -eq 0 ] && echo "Lectura correcta." || { echo "::error::La lectura ha fallado"; exit $r; }
+          grep -iE "error|falta|denied|invalid" trabajo/registro.txt | sed -E 's/[0-9]{3,}/…/g' | head -6 | while IFS= read -r l; do echo "::warning::$l"; done || true
+          [ $r -eq 0 ] && echo "Lectura correcta." || { tail -2 trabajo/registro.txt | sed -E 's/[0-9]{3,}/…/g' | while IFS= read -r l; do echo "::error::$l"; done; exit $r; }
       - name: Cifrar y montar la web
         run: |
           set -e
