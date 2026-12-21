@@ -1000,6 +1000,20 @@ svg [class*="rej"], .c48-rej { stroke: var(--line) !important; }
 .flujo-s.sube, .flujo-s.fuerte { background: color-mix(in srgb, var(--sube) 14%, transparent); }
 @media (max-width: 600px) { .flujo { padding: 10px 6px; } .flujo::before, .flujo::after { top: 27px; } .flujo-s { padding: 1px 6px; } }
 @media (prefers-reduced-motion: reduce) { .flujo::after, .cifra { transition: none; } }
+/* iPhone: la cabecera (título y botones de búsqueda, avisos, actualizar y tema) se queda fija arriba, debajo de la hora y la batería,
+   con fondo de cristal. Así los botones se pueden pulsar sin volver arriba y nada se mete bajo la hora. */
+@media (max-width: 600px) {
+  body { margin: 0; }
+  .app { padding-top: 0; }
+  .top { position: sticky; top: 0; z-index: 35; width: 100vw; box-sizing: border-box; margin-left: calc(50% - 50vw); padding: calc(env(safe-area-inset-top, 0px) + 10px) max(20px, env(safe-area-inset-left, 0px)) 10px;
+    background: color-mix(in srgb, var(--bg) 82%, transparent); -webkit-backdrop-filter: saturate(170%) blur(22px); backdrop-filter: saturate(170%) blur(22px); box-shadow: 0 1px 0 var(--sep); }
+  .top .eyebrow { font-size: 11px; }
+  .top .large-title { font-size: 22px; }
+  .top-fila { align-items: center; }
+  .top-acts { padding-bottom: 0; }
+  .top .lede:empty, .top .aviso-datos[hidden] { display: none; }
+  body::before { display: none; }
+}
 </style>
 <script>
 /* Tema elegido con el logotipo en una visita anterior: se aplica antes de pintar para que no parpadee. */
@@ -3833,6 +3847,8 @@ function cabecera() {
     /* Las cifras llegan de Windsor.ai desde el propio panel; el aviso solo sale si esa lectura falla. */
     if (WZ.leido) $('#eyebrow').textContent = new Intl.DateTimeFormat('es-ES', {weekday: 'long', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}).format(WZ.leido);
     $('#eyebrow').textContent = 'Última actualización: ' + $('#eyebrow').textContent.replace(/^Última actualización: /, '');
+    /* En el iPhone la cabecera va fija y estrecha: «Actualizado 21 dic · 15:19». */
+    if (a && window.matchMedia('(max-width: 600px)').matches) $('#eyebrow').textContent = 'Actualizado ' + new Intl.DateTimeFormat('es-ES', {day: 'numeric', month: 'short'}).format(a) + ' · ' + hora;
     /* Sin conectores (el iPhone o el visor compartido) no es un fallo: se usan los datos que publica el ordenador. */
     const sinConector = WZ.error === 'sin permiso' || PERMANENTES.has(WZ.error);
     const hhN = S.actualizado ? (Date.now() - S.actualizado) / 36e5 : null;
