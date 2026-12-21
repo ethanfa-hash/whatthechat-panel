@@ -2654,12 +2654,14 @@ function tarjetaPrevision() {
   if (!p || !Array.isArray(p.dias) || !p.dias.length || !p.modelo) return null;
   const c = calculaPrevision(p, PREV.s, PREV.l), m = p.modelo;
   const dL = (s) => new Intl.DateTimeFormat('es-ES', {day: 'numeric', month: 'long'}).format(parseDia(s));
+  const dN = (s) => { const [a, m, d] = String(s).slice(0, 10).split('-'); return d + '/' + m + '/' + a.slice(2); };
   const rango = (tipo) => { const x = c.filas.filter((f) => f.tipo === tipo); return x.length ? (x.length === 1 ? 'el ' + dL(x[0].dia) : 'del ' + parseDia(x[0].dia).getDate() + ' al ' + dL(x[x.length - 1].dia)) : ''; };
   const COL = {conf: 'var(--sube)', est: 'var(--sube)', base: 'var(--gray)', nuevo: 'var(--blue)'};
   /* Cifra grande y margen. */
   const cab = h('div', {class: 'prev-cab'},
     h('div', {}, h('div', {class: 'kpi-lbl'}, 'Lo que llevarás ganado el ' + dL(p.fin)), h('div', {class: 'kpi-val prev-total'}, '≈ ' + eur(c.total)),
-      h('div', {class: 'kpi-sub'}, 'Entre ' + eur(c.bajo) + ' y ' + eur(c.alto) + ' · desde el ' + dL(p.desde), ', primer día monetizado')),
+      h('div', {class: 'kpi-sub'}, 'Entre ' + eur(c.bajo) + ' y ' + eur(c.alto)),
+      h('div', {class: 'kpi-sub prev-fechas'}, 'Cuenta desde el ' + dN(p.desde) + ' (primer día monetizado)' + (p.hasta_confirmado ? ' · ingresos actualizados hasta el ' + dN(p.hasta_confirmado) : ''))),
     h('div', {class: 'prev-pasos'},
       ...[['Shorts al día', 's'], ['Vídeos largos al día', 'l']].map(([txt, k]) => h('div', {class: 'prev-paso'}, h('span', {class: 'foot'}, txt),
         h('div', {class: 'prev-ctl'},
