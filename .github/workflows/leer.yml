@@ -73,3 +73,26 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/leer.yml/enable" > /dev/null || true
+
+  # GitHub lanza la tarea programada cuando puede (en la práctica, cada 4-6 horas), no cada hora.
+  # Por eso cada lectura deja encargada la siguiente: espera hasta una hora después de empezar y se lanza otra vez.
+  # Si la cadena se corta, la tarea programada de arriba la vuelve a poner en marcha.
+  siguiente:
+    needs: leer
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    steps:
+      - name: Esperar y lanzar la próxima lectura
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          inicio=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .run_started_at)
+          espera=$(( $(date -d "$inicio" +%s) + 3600 - $(date +%s) ))
+          echo "Próxima lectura en $(( espera > 0 ? espera / 60 : 0 )) min."
+          [ $espera -gt 0 ] && sleep $espera
+          # Solo una cadena: si ya hay otra lectura en marcha o esperando, no se encarga otra.
+          otras=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/leer.yml/runs?per_page=20" --jq "[.workflow_runs[] | select(.id != $GITHUB_RUN_ID and (.status == \"queued\" or .status == \"in_progress\" or .status == \"waiting\" or .status == \"pending\"))] | length")
+          if [ "$otras" -gt 0 ]; then echo "Ya hay otra lectura en cola; no se lanza ninguna más."; exit 0; fi
+          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/leer.yml/dispatches" -f ref="$GITHUB_REF_NAME"
+          echo "Próxima lectura lanzada."
