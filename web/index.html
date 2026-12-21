@@ -914,6 +914,33 @@ svg [class*="rej"], .c48-rej { stroke: var(--line) !important; }
 .hoy-fila.tres { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .hoy-ritmo { margin: 12px 0 0; padding: 0 0 0 18px; display: grid; gap: 6px; font-size: 13px; color: var(--label-2); }
 @media (max-width: 600px) { .hoy-fila.tres { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Previsión de ingresos del mes */
+.prev { display: grid; gap: 16px; }
+.prev-cab { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 14px; }
+.prev-total { font-size: 40px; }
+.prev-pasos { display: flex; gap: 14px; }
+.prev-paso { display: grid; gap: 4px; justify-items: center; }
+.prev-ctl { display: flex; align-items: center; gap: 2px; background: var(--fill); border-radius: 999px; padding: 3px; }
+.prev-ctl b { min-width: 26px; text-align: center; font-variant-numeric: tabular-nums; font-size: 16px; }
+.prev-b { width: 32px; height: 32px; border: 0; border-radius: 50%; background: var(--card); color: var(--label); font-size: 18px; line-height: 1; cursor: pointer; box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+.prev-b:disabled { opacity: .35; cursor: default; }
+.prev-b:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.prev-barra { display: flex; height: 12px; border-radius: 999px; overflow: hidden; gap: 2px; background: var(--fill); }
+.prev-barra span { min-width: 3px; transition: flex .35s ease; }
+.prev-lista { display: grid; gap: 10px; }
+.prev-fila { display: grid; grid-template-columns: 12px 1fr auto; gap: 10px; align-items: center; }
+.prev-fila .txt { display: grid; gap: 1px; min-width: 0; }
+.prev-pto { width: 10px; height: 10px; border-radius: 3px; }
+.prev-eur { font-variant-numeric: tabular-nums; font-weight: 600; }
+.prev-ley { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--label-2); margin-top: 4px; }
+.prev-ley i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.prev-datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.prev-dato { display: grid; gap: 2px; background: var(--fill); border-radius: 12px; padding: 10px 12px; }
+.prev-dato b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.prev-como summary { cursor: pointer; font-size: 13px; color: var(--blue); }
+.prev-como p { margin: 8px 0 0; }
+@media (max-width: 600px) { .prev-total { font-size: 34px; } .prev-pasos { width: 100%; justify-content: space-between; } }
+@media (prefers-reduced-motion: reduce) { .prev-barra span { transition: none; } }
 </style>
 <script>
 /* Tema elegido con el logotipo en una visita anterior: se aplica antes de pintar para que no parpadee. */
@@ -1085,6 +1112,7 @@ async function cargar() {
   const [avi, com, est, obj] = await Promise.all([opcional('datos/notificaciones.json'), opcional('datos/comentarios.json'), opcional('datos/estado.json'), opcional('datos/objetivos.json')]);
   S.objetivos = obj || null;
   const prog = await opcional('datos/programadas.json');
+  S.prev = (await opcional('datos/ingresos.json')) || S.prev || null; /* previsión de ingresos del mes */
   S.programadas = ((prog && prog.rows) || []).filter((p) => p && p.fecha && p.titulo);
   const act = est && est.actualizado ? new Date(est.actualizado) : null;
   S.actualizado = act && !Number.isNaN(act.getTime()) ? act : null;
@@ -2536,6 +2564,94 @@ function caminoMonet() {
     }),
     mon.nota ? h('p', {class: 'foot', style: 'margin-top:10px'}, mon.nota) : null);
 }
+/* ============ previsión de ingresos del mes (ingresos.json, lo calcula prevision.js en el ordenador) ============ */
+/* Cada día del mes es uno de tres: confirmado por YouTube, estimado con las visualizaciones que ya ganó, o previsto.
+   Lo previsto = lo que seguirán dando los vídeos que ya tienes + lo que suma cada Short y cada vídeo largo nuevo.
+   Cambiar cuántos subes al día recalcula al momento: los vídeos nuevos suman en proporción. */
+const PREV = {s: 1, l: 1};
+/* Al cambiar Shorts o vídeos largos al día se repinta la sección y el foco vuelve al mismo botón (o al otro si este se desactiva). */
+function repintaPrev(cual) {
+  const y = window.scrollY; vistaIngresos(); window.scrollTo(0, y);
+  const b = document.querySelector('[data-prev="' + cual + '"]'), otro = document.querySelector('[data-prev="' + cual[0] + (cual[1] === '+' ? '-' : '+') + '"]');
+  (b && !b.disabled ? b : otro) && (b && !b.disabled ? b : otro).focus({preventScroll: true});
+}
+function calculaPrevision(p, nS, nL) {
+  const hoyF = (f) => Math.max(0, (f === 'Corto' ? nS : nL) - ((p.subidos_hoy || {})[f] || 0));
+  const ms = p.modelo.margen_short, ml = p.modelo.margen_largo;
+  const c = {conf: 0, est: 0, base: 0, nuevS: 0, nuevL: 0, filas: []};
+  for (const d of p.dias) {
+    const fila = {fecha: parseDia(d.dia), dia: d.dia, tipo: d.tipo, a: d.total, b: 0};
+    if (d.tipo === 'confirmado') c.conf += d.total;
+    else if (d.tipo === 'estimado') c.est += d.total;
+    else {
+      const s = nS * d.porShort + hoyF('Corto') * d.hoyShort, l = nL * d.porLargo + hoyF('Largo') * d.hoyLargo;
+      c.base += d.total; c.nuevS += s; c.nuevL += l; fila.b = s + l;
+    }
+    c.filas.push(fila);
+  }
+  c.total = c.conf + c.est + c.base + c.nuevS + c.nuevL;
+  c.bajo = c.conf + c.est * 0.95 + c.base * 0.85 + c.nuevS * ms.bajo + c.nuevL * ml.bajo;
+  c.alto = c.conf + c.est * 1.05 + c.base * 1.15 + c.nuevS * ms.alto + c.nuevL * ml.alto;
+  return c;
+}
+function tarjetaPrevision() {
+  const p = S.prev;
+  if (!p || !Array.isArray(p.dias) || !p.dias.length || !p.modelo) return null;
+  const c = calculaPrevision(p, PREV.s, PREV.l), m = p.modelo;
+  const dL = (s) => new Intl.DateTimeFormat('es-ES', {day: 'numeric', month: 'long'}).format(parseDia(s));
+  const rango = (tipo) => { const x = c.filas.filter((f) => f.tipo === tipo); return x.length ? (x.length === 1 ? 'el ' + dL(x[0].dia) : 'del ' + parseDia(x[0].dia).getDate() + ' al ' + dL(x[x.length - 1].dia)) : ''; };
+  const COL = {conf: 'var(--sube)', est: 'var(--sube)', base: 'var(--gray)', nuevo: 'var(--blue)'};
+  /* Cifra grande y margen. */
+  const cab = h('div', {class: 'prev-cab'},
+    h('div', {}, h('div', {class: 'kpi-lbl'}, 'Lo que llevarás ganado el ' + dL(p.fin)), h('div', {class: 'kpi-val prev-total'}, '≈ ' + eur(c.total)),
+      h('div', {class: 'kpi-sub'}, 'Entre ' + eur(c.bajo) + ' y ' + eur(c.alto) + ' · desde el ' + dL(p.desde), ', primer día monetizado')),
+    h('div', {class: 'prev-pasos'},
+      ...[['Shorts al día', 's'], ['Vídeos largos al día', 'l']].map(([txt, k]) => h('div', {class: 'prev-paso'}, h('span', {class: 'foot'}, txt),
+        h('div', {class: 'prev-ctl'},
+          h('button', {type: 'button', class: 'prev-b', 'data-prev': k + '-', 'aria-label': 'Uno menos: ' + txt, disabled: PREV[k] <= 0, onclick: () => { PREV[k]--; repintaPrev(k + '-'); }}, '−'),
+          h('b', {'aria-live': 'polite'}, String(PREV[k])),
+          h('button', {type: 'button', class: 'prev-b', 'data-prev': k + '+', 'aria-label': 'Uno más: ' + txt, disabled: PREV[k] >= 5, onclick: () => { PREV[k]++; repintaPrev(k + '+'); }}, '+'))))));
+  /* Barra de reparto y desglose. */
+  const partes = [
+    {k: 'conf', t: 'Confirmado por YouTube', s: rango('confirmado'), v: c.conf, col: COL.conf},
+    {k: 'est', t: 'Ganado, sin confirmar aún', s: rango('estimado') + ' · calculado con las visualizaciones de esos días', v: c.est, col: COL.est, op: 0.5},
+    {k: 'base', t: 'Lo que seguirán dando tus vídeos', s: rango('previsto') + ' · cada uno sigue su curva', v: c.base, col: COL.base, op: 0.55},
+    {k: 'nuevo', t: 'Vídeos nuevos', s: (PREV.s || PREV.l ? [PREV.s ? PREV.s + (PREV.s === 1 ? ' Short' : ' Shorts') : '', PREV.l ? PREV.l + (PREV.l === 1 ? ' vídeo largo' : ' vídeos largos') : ''].filter(Boolean).join(' y ') + ' al día hasta fin de mes' : 'Sin subir nada más'), v: c.nuevS + c.nuevL, col: COL.nuevo}].filter((x) => x.v > 0.005 || x.k === 'nuevo');
+  const barra = h('div', {class: 'prev-barra', role: 'img', 'aria-label': partes.map((x) => x.t + ' ' + eur(x.v)).join(', ')},
+    partes.filter((x) => x.v > 0).map((x) => h('span', {style: 'flex:' + x.v + ';background:' + x.col + (x.op ? ';opacity:' + x.op : '')})));
+  const desglose = h('div', {class: 'prev-lista'}, partes.map((x) => h('div', {class: 'prev-fila'},
+    h('span', {class: 'prev-pto', style: 'background:' + x.col + (x.op ? ';opacity:' + x.op : '')}), h('span', {class: 'txt'}, h('span', {class: 'headline'}, x.t), h('span', {class: 'foot'}, x.s)), h('span', {class: 'prev-eur'}, eur(x.v)))));
+  /* Gráfico de cada día del mes. */
+  const W = 600, H = 190, M = {l: 40, r: 8, t: 12, b: 22}, F = c.filas;
+  const x = d3.scaleBand(F.map((f) => f.dia), [M.l, W - M.r]).padding(0.22), y = d3.scaleLinear([0, d3.max(F, (f) => f.a + f.b) || 1], [H - M.b, M.t]).nice();
+  const primeroPrev = F.find((f) => f.tipo === 'previsto');
+  const graf = h('svg', {viewBox: '0 0 ' + W + ' ' + H, class: 'c48', role: 'img', 'aria-label': 'Ingresos de cada día del mes: confirmados, estimados y previstos'},
+    y.ticks(3).map((t) => h('g', {}, h('line', {x1: M.l, x2: W - M.r, y1: y(t), y2: y(t), class: 'c48-rej'}), h('text', {x: M.l - 6, y: y(t), class: 'c48-eje', 'text-anchor': 'end', 'dominant-baseline': 'central'}, Math.round(t) + ' €'))),
+    primeroPrev ? h('g', {}, h('line', {x1: x(primeroPrev.dia) - x.step() * x.padding() / 2, x2: x(primeroPrev.dia) - x.step() * x.padding() / 2, y1: M.t - 6, y2: H - M.b, style: 'stroke:var(--label-3);stroke-dasharray:3 3'}),
+      h('text', {x: x(primeroPrev.dia) + 2, y: M.t - 2, class: 'c48-eje'}, 'hoy')) : null,
+    F.map((f) => {
+      const tip = h('title', {}, diaCorto(f.fecha) + ': ' + eur(f.a + f.b) + (f.tipo === 'confirmado' ? ' (confirmado)' : f.tipo === 'estimado' ? ' (estimado, sin confirmar)' : ' previsto: ' + eur(f.a) + ' de tus vídeos + ' + eur(f.b) + ' de los nuevos'));
+      const col = f.tipo === 'previsto' ? COL.base : COL.conf, op = f.tipo === 'confirmado' ? 1 : f.tipo === 'estimado' ? 0.5 : 0.55;
+      return h('g', {}, tip,
+        h('rect', {x: x(f.dia), y: y(f.a), width: x.bandwidth(), height: Math.max(0, y(0) - y(f.a)), rx: 2.5, style: 'fill:' + col + ';opacity:' + op}),
+        f.b > 0 ? h('rect', {x: x(f.dia), y: y(f.a + f.b), width: x.bandwidth(), height: Math.max(0, y(f.a) - y(f.a + f.b)), rx: 2.5, style: 'fill:' + COL.nuevo + ';opacity:.8'}) : null);
+    }),
+    F.filter((f, i) => i === 0 || f.fecha.getDate() % 5 === 0 || i === F.length - 1).map((f) => h('text', {x: x(f.dia) + x.bandwidth() / 2, y: H - 6, class: 'c48-eje', 'text-anchor': 'middle'}, String(f.fecha.getDate()))));
+  /* Lo que vale cada vídeo nuevo y de dónde sale la previsión. */
+  const dato = (t, v, s) => h('div', {class: 'prev-dato'}, h('span', {class: 'foot'}, t), h('b', {}, v), h('span', {class: 'foot'}, s));
+  const subidos = p.subidos_hoy || {}, hoyTxt = p.hoy === isoDia(new Date()) ? [subidos.Corto ? 'Hoy ya has subido ' + subidos.Corto + (subidos.Corto === 1 ? ' Short' : ' Shorts') : '', subidos.Largo ? (subidos.Corto ? 'y ' : 'Hoy ya has subido ') + subidos.Largo + (subidos.Largo === 1 ? ' vídeo largo' : ' vídeos largos') : ''].filter(Boolean).join(' ') : '';
+  return h('div', {class: 'card prev'}, cab, barra, desglose,
+    h('div', {class: 'prev-graf'}, graf,
+      h('div', {class: 'prev-ley'}, [['Confirmado', COL.conf, 1], ['Sin confirmar', COL.conf, 0.5], ['Tus vídeos', COL.base, 0.55], ['Vídeos nuevos', COL.nuevo, 0.8]].map(([t, col, op]) => h('span', {}, h('i', {style: 'background:' + col + ';opacity:' + op}), t)))),
+    h('div', {class: 'prev-datos'},
+      dato('Cada Short nuevo', eur(m.short_7d), 'en su primera semana, casi todo en 2 días'),
+      dato('Cada vídeo largo nuevo', eur(m.largo_7d), 'en su primera semana, y sigue sumando poco a poco'),
+      dato('Por 1.000 visualizaciones', eur(m.rpm_short) + ' · ' + eur(m.rpm_largo), 'Shorts · vídeos largos')),
+    h('p', {class: 'foot'}, (hoyTxt ? hoyTxt + ': ya cuenta entre tus vídeos. ' : '') + 'La previsión se rehace cada 3 horas con lo último que da YouTube. Un Short que se hace viral puede ganar 5 o 10 veces lo normal y subirla mucho; el margen no cuenta con eso.'),
+    h('details', {class: 'prev-como'}, h('summary', {}, 'Cómo se calcula'),
+      h('p', {class: 'foot'}, 'Confirmado: lo que YouTube Studio ya ha cerrado (llega con 2 o 3 días de retraso). Sin confirmar: las visualizaciones que ganó cada vídeo esos días por lo que paga ese vídeo por cada 1.000 visualizaciones; probado con días ya cerrados, se desvía alrededor de un 5 %. Previsto: cada vídeo que ya tienes sigue la curva típica de tus vídeos de su formato según los días que lleva publicado, y los antiguos bajan al ritmo al que bajan ahora. A eso se suma lo que gana de media un Short o un vídeo largo tuyo a cada edad, por cada uno que subas cada día. Los días son los de YouTube (hora del Pacífico: empiezan a las 9:00 en España).'),
+      h('p', {class: 'foot'}, 'YouTube paga lo de cada mes a través de AdSense entre el 21 y el 26 del mes siguiente, si el saldo pasa del mínimo de pago (70 € en euros).')));
+}
 function vistaIngresos() {
   const v = $('#v-ingresos'); if (!v) return;
   const st = avisoStudio();
@@ -2570,7 +2686,7 @@ function vistaIngresos() {
   const ficha = (k, x, s) => h('div', {class: 'card'}, h('div', {class: 'kpi-lbl'}, k), h('div', {class: 'kpi-val'}, x), s ? h('div', {class: 'kpi-sub'}, s) : null);
   const tiles = [
     ytI != null ? ficha('YouTube · 28 días', eur(ytI), 'Ingresos estimados') : null,
-    ytI != null ? (() => {
+    ytI != null && !tarjetaPrevision() ? (() => {
       const hasta = S.ingresosHasta || hoy, ini = new Date(Math.max(MONETIZADO_DESDE ? MONETIZADO_DESDE.getTime() : 0, hasta.getTime() - 27 * 864e5));
       const dd = Math.max(1, Math.round((hasta - ini) / 864e5) + 1), ritmo = ytI / dd;
       const mes = d3.sum(S.diario.filter((x) => x.plataforma === 'YouTube' && x.metrica === 'ingresos' && x.fecha.getFullYear() === hasta.getFullYear() && x.fecha.getMonth() === hasta.getMonth() && x.fecha <= hasta), (x) => x.valor) || (dd < 28 ? ytI : 0);
@@ -2594,7 +2710,10 @@ function vistaIngresos() {
   const lista = top.length ? h('div', {class: 'card lista-g'}, top.map((r) => h('button', {type: 'button', class: 'fila-g', onclick: () => abreFicha(r)},
     logo('YouTube', 26), h('span', {class: 'txt'}, h('span', {class: 'headline'}, r.titulo), h('span', {class: 'foot'}, 'RPM ' + eur(r.studio.ingresos / Math.max(1, r.studio.visualizaciones || r.visualizaciones) * 1000) + ' · ' + fmt(r.studio.visualizaciones || r.visualizaciones) + ' visualizaciones')),
     h('span', {class: 'veces'}, eur(r.studio.ingresos))))) : null;
-  monta(v, cab, rejillaKpi(tiles), barras ? bloque('Cada día', '¿Por qué mis ingresos cambian tanto de un día a otro?', barras) : null,
+  const prev = tarjetaPrevision();
+  if (prev) barras = null; /* el gráfico de la previsión ya enseña cada día, confirmado o no */
+  monta(v, cab, prev ? bloque('Previsión de ' + new Intl.DateTimeFormat('es-ES', {month: 'long'}).format(parseDia(S.prev.fin)), '¿Cómo puedo ganar más este mes con YouTube?', prev) : null,
+    rejillaKpi(tiles), barras ? bloque('Cada día', '¿Por qué mis ingresos cambian tanto de un día a otro?', barras) : null,
     lista ? bloque('Los vídeos que más te pagan', '¿Qué tienen en común mis vídeos con más ingresos?', lista) : null);
 }
 
@@ -3567,7 +3686,7 @@ async function guardaCopia() {
   const doc = await copiaDb(); if (!doc) return;
   const d = {leido: new Date().toISOString(), ult: [...S.ult.entries()], diario: S.diario.map((x) => ({...x, fecha: isoDia(x.fecha)})), contenido: S.contenido, audiencia: S.audiencia,
     horas: (S.horas || []).filter((x) => Date.now() - x.fecha < 7 * 864e5).map((x) => ({...x, fecha: x.fecha.toISOString()})), ph: (S.ph || []).map((x) => [Math.round(x.t / 6e4), x.id, x.v]), comentarios: S.comentarios, comentariosMeta: S.comentariosMeta, avisos: S.avisos, conclusiones: S.conclusiones,
-    actualizado: S.actualizado ? S.actualizado.toISOString() : null, privado: S.privado ? S.privado.toISOString() : null, ingresosHasta: S.ingresosHasta ? isoDia(S.ingresosHasta) : null};
+    actualizado: S.actualizado ? S.actualizado.toISOString() : null, privado: S.privado ? S.privado.toISOString() : null, ingresosHasta: S.ingresosHasta ? isoDia(S.ingresosHasta) : null, prev: S.prev || null};
   await doc.set({json: JSON.stringify(d)}).catch(() => {});
 }
 async function cargaCopia() {
@@ -3589,6 +3708,7 @@ async function cargaCopia() {
     if (d.actualizado) S.actualizado = new Date(d.actualizado);
     if (d.privado) S.privado = new Date(d.privado);
     if (d.ingresosHasta) S.ingresosHasta = parseDia(d.ingresosHasta);
+    if (d.prev) S.prev = d.prev;
     if (d.comentarios) S.comentarios = d.comentarios;
     if (d.avisos) S.avisos = d.avisos;
     WZ.leido = new Date(d.leido); WZ.error = null; return true;

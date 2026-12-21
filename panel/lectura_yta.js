@@ -10,6 +10,7 @@ const PAISES = {MX: 'México', CO: 'Colombia', PE: 'Perú', AR: 'Argentina', ES:
 const FUENTES = {SHORTS: 'Feed de Shorts', YT_SEARCH: 'Búsqueda de YouTube', RELATED_VIDEO: 'Vídeos sugeridos', BROWSE: 'Página principal', SUBSCRIBER: 'Suscripciones', EXT_URL: 'Fuentes externas', PLAYLIST: 'Listas', YT_CHANNEL: 'Página del canal', NO_LINK_OTHER: 'Directo o desconocido', NOTIFICATION: 'Notificaciones', END_SCREEN: 'Pantallas finales', YT_OTHER_PAGE: 'Otras páginas de YouTube', HASHTAGS: 'Hashtags', SOUND_PAGE: 'Página de sonido'};
 
 const F_EST = path.join(AQUI, 'estado.json');
+const MONET_DESDE = '2026-12-09'; /* primer día del canal en el Programa de socios */
 const avisa = (t) => { try { require('child_process').execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(AQUI, 'aviso.ps1'), '-Texto', t], {timeout: 90000}); } catch (e) {} };
 async function token() {
   const r = await fetch('https://oauth2.googleapis.com/token', {method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'},
@@ -65,10 +66,26 @@ async function informe(p) {
   const i28 = ingD.filter((r) => r.day > hace(29)), ing = i28.reduce((a, r) => a + n(r.estimatedRevenue), 0);
   const ingresosHasta = ingD.length ? ingD.map((r) => r.day).sort().pop() : null;
   if (ing > 0) {
-    const MONET = '2026-12-09', diasI = new Set(i28.filter((r) => r.day >= MONET).map((r) => r.day));
+    const MONET = MONET_DESDE, diasI = new Set(i28.filter((r) => r.day >= MONET).map((r) => r.day));
     const v28 = u28.filter((r) => diasI.has(r.day)).reduce((a, r) => a + n(r.views), 0), mp = i28.reduce((a, r) => a + n(r.monetizedPlaybacks), 0);
     ult.push(['ingresos', '28d', Math.round(ing * 100) / 100], ['rpm', '28d', v28 ? Math.round(ing / v28 * 1e5) / 100 : 0], ['reproducciones_monetizadas', '28d', mp],
       ['cpm', '28d', mp ? Math.round(i28.reduce((a, r) => a + n(r.cpm) * n(r.monetizedPlaybacks), 0) / mp * 100) / 100 : 0]);
+  }
+  /* Ingresos y visualizaciones de cada vídeo cada día desde que se monetiza: la base de la previsión del mes (prevision.js).
+     Los días ya cerrados se guardan y no se vuelven a pedir; los 3 últimos se repiten porque YouTube aún los retoca. */
+  if (ingresosHasta) {
+    const F_IV = path.join(AQUI, 'lecturas', 'ingresos_videos.json');
+    let iv = {}; try { iv = JSON.parse(fs.readFileSync(F_IV, 'utf8')); } catch (e) {}
+    iv.dias = iv.dias || {};
+    const masDias = (s, k) => new Date(Date.parse(s + 'T12:00:00Z') + k * 864e5).toISOString().slice(0, 10), repetir = masDias(ingresosHasta, -3);
+    for (let d = MONET_DESDE; d <= ingresosHasta; d = masDias(d, 1)) {
+      if (iv.dias[d] && d < repetir) continue;
+      const f = await informe({startDate: d, endDate: d, dimensions: 'video', metrics: 'estimatedRevenue,views', currency: 'EUR', sort: '-estimatedRevenue', maxResults: 200}).catch(() => null);
+      if (f) iv.dias[d] = Object.fromEntries(f.map((r) => [r.video, [Math.round(n(r.estimatedRevenue) * 1000) / 1000, n(r.views)]]));
+    }
+    iv.hasta = ingresosHasta; iv.leido = iso(ahora);
+    fs.mkdirSync(path.dirname(F_IV), {recursive: true});
+    fs.writeFileSync(F_IV, JSON.stringify(iv), 'utf8');
   }
   const conDatos = diarios.filter((r) => n(r.views) > 0).map((r) => r.day).sort();
   const ultimoDia = conDatos[conDatos.length - 1] || hoy;
@@ -155,5 +172,7 @@ async function informe(p) {
     if (ahora - new Date(claves.yt_autorizado) > 6 * 864e5 && e.studio_aviso_pronto !== claves.yt_autorizado) { e.studio_aviso_pronto = claves.yt_autorizado; avisa('La conexión con YouTube Studio caduca mañana. Abre el panel en el PC y pulsa «Reconectar YouTube».'); }
   }
   fs.writeFileSync(fE, JSON.stringify(e, null, 2) + '\n', 'utf8');
+  /* Previsión de ingresos del mes con los datos que se acaban de guardar. */
+  try { console.log(require('child_process').execFileSync(process.execPath, [path.join(AQUI, 'prevision.js')], {encoding: 'utf8', timeout: 60000}).trim()); } catch (e) { console.log('PREVISION ERROR: ' + String(e.stderr || e.message).trim().slice(0, 200)); }
   console.log('Curvas diarias: ' + curvas); console.log('STUDIO OK: ' + ult.find((u) => u[0] === 'suscriptores_exactos')[2] + ' suscriptores exactos (hasta ' + ultimoDia + '), ' + piezas + ' vídeos, ' + filas.length + ' filas de audiencia.');
 })().catch((e) => { console.error('STUDIO ERROR: ' + e.message); process.exit(1); });

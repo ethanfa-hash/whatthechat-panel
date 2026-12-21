@@ -16,4 +16,5 @@ exports.descifra = (txt, pass) => {
 /* Archivos que forman los datos del panel (rutas relativas a la carpeta Estadisticas). */
 exports.ARCHIVOS = ['historial.csv', 'panel/contenido.json', 'panel/diario.csv', 'panel/horas.csv', 'panel/piezas_horas.csv', 'panel/estado.json', 'panel/audiencia.csv',
   'panel/comentarios.json', 'panel/conclusiones.json', 'panel/notificaciones.json', 'panel/objetivos.json', 'panel/programadas.json',
-  'panel/lecturas/vigila.json', 'panel/lecturas/tabla_publica.ultima.txt'];
+  'panel/lecturas/vigila.json', 'panel/lecturas/tabla_publica.ultima.txt',
+  'panel/ingresos.json', 'panel/lecturas/ingresos_videos.json'];
