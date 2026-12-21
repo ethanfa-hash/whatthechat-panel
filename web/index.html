@@ -941,6 +941,60 @@ svg [class*="rej"], .c48-rej { stroke: var(--line) !important; }
 .prev-como p { margin: 8px 0 0; }
 @media (max-width: 600px) { .prev-total { font-size: 34px; } .prev-pasos { width: 100%; justify-content: space-between; } }
 @media (prefers-reduced-motion: reduce) { .prev-barra span { transition: none; } }
+/* ===== Pulido visual: rejillas sin tarjetas sueltas, cifras que caben y tarjetas equilibradas ===== */
+/* Rejillas de cifras: tantas columnas como tarjetas, para que ninguna se quede sola en una fila. */
+.grid.g-kpi:has(> :nth-child(2):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.grid.g-kpi:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.grid.g-kpi:has(> :nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.grid.g-kpi:has(> :nth-child(5):last-child) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.grid.g-kpi:has(> :nth-child(5):last-child) > :nth-child(n) { grid-column: span 2; }
+.grid.g-kpi:has(> :nth-child(5):last-child) > :nth-child(n+4) { grid-column: span 3; }
+.grid.g-kpi:has(> :nth-child(6):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 900px) { .grid.g-kpi:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) {
+  .grid.g-kpi:has(> :nth-child(3):last-child), .grid.g-kpi:has(> :nth-child(5):last-child), .grid.g-kpi:has(> :nth-child(6):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grid.g-kpi:has(> :nth-child(5):last-child) > :nth-child(n) { grid-column: auto; }
+  .grid.g-kpi:has(> :nth-child(3):last-child) > :first-child, .grid.g-kpi:has(> :nth-child(5):last-child) > :first-child { grid-column: 1 / -1; }
+}
+/* Tarjeta de cifra: una marca fina del color de la plataforma en vez del punto, y el cambio en una pastilla. */
+.view .kpi { position: relative; overflow: hidden; gap: 6px; padding: 18px 18px 16px 20px; }
+.kpi .kpi-lbl .dot { display: none; }
+.kpi::before { content: ''; position: absolute; left: 0; top: 18px; width: 3px; height: 18px; border-radius: 0 3px 3px 0; background: var(--ac, var(--blue)); }
+.kpi .kpi-val { line-height: 1.05; }
+.grid.g-kpi:has(> :nth-child(4):last-child) .kpi .kpi-lbl { min-height: 2.6em; align-items: flex-start; }
+.kpi .delta { white-space: nowrap; }
+.kpi .kpi-sub { line-height: 1.35; }
+.kpi .delta { align-self: flex-start; margin-top: 4px; padding: 3px 9px; border-radius: 999px; font-size: 11.5px; }
+.kpi .delta.up { background: color-mix(in srgb, var(--sube) 15%, transparent); }
+.kpi .delta.down { background: color-mix(in srgb, var(--baja) 15%, transparent); }
+/* Cifras de arriba del resumen. */
+.cifra { gap: 6px; padding: 18px 20px; transition: background .2s ease; }
+.cifra:hover { background: color-mix(in srgb, var(--label) 4%, var(--card)); }
+.cifra-v small { font-size: 14px; font-weight: 500; letter-spacing: 0; color: var(--label-2); }
+.cifra-v .sube { color: var(--sube); } .cifra-v .baja { color: var(--baja); }
+/* Tu comunidad, En directo y Próximo hito: las dos primeras a la misma altura y el hito a lo ancho. */
+.est-grid { align-items: stretch; }
+.est-grid > .ini-card { height: auto; }
+.est-grid > * { container-type: inline-size; }
+.est-grid > :nth-child(3):last-child { grid-column: 1 / -1; }
+.ini-fila.tres .ini-v { font-size: clamp(18px, 7.2cqi, 30px); }
+.ini-fila.tres .ini-m { font-size: 11.5px; line-height: 1.3; }
+.ini-celda { justify-content: flex-start; padding: 14px 6px 12px; }
+.view .est-grid > .ini-card:has(> .w-hito) { padding: 0; background: none; box-shadow: none; }
+.view .w-hito { gap: 22px; padding: 20px 24px; background: radial-gradient(120% 180% at 0% 0%, color-mix(in srgb, #5e5ce6 18%, transparent) 0%, transparent 55%), var(--card); }
+/* Barra de pasos: la línea se pinta de verde hasta el último paso hecho y el siguiente se resalta. */
+.flujo { padding: 16px 12px 14px; }
+.flujo::before { top: 33px; }
+.flujo::after { content: ''; position: absolute; left: 12.5%; top: 33px; width: 0; height: 2px; background: var(--sube); transition: width .6s ease; }
+.flujo:has(> .flujo-p:nth-child(2).ok)::after { width: 25%; }
+.flujo:has(> .flujo-p:nth-child(3).ok)::after { width: 50%; }
+.flujo:has(> .flujo-p:nth-child(4).ok)::after { width: 75%; }
+.view .flujo-p:first-child:not(.ok) .flujo-n, .view .flujo-p.ok + .flujo-p:not(.ok) .flujo-n { background: var(--blue); color: #fff; box-shadow: 0 0 0 5px color-mix(in srgb, var(--blue) 20%, transparent); }
+.flujo-s { padding: 2px 8px; border-radius: 999px; }
+.flujo-s.baja { background: color-mix(in srgb, var(--baja) 14%, transparent); }
+.flujo-s.sube, .flujo-s.fuerte { background: color-mix(in srgb, var(--sube) 14%, transparent); }
+@media (max-width: 600px) { .flujo { padding: 10px 6px; } .flujo::before, .flujo::after { top: 27px; } .flujo-s { padding: 1px 6px; } }
+@media (prefers-reduced-motion: reduce) { .flujo::after, .cifra { transition: none; } }
 </style>
 <script>
 /* Tema elegido con el logotipo en una visita anterior: se aplica antes de pintar para que no parpadee. */
@@ -1196,9 +1250,9 @@ function kpi(cfg) {
   if (cfg.sub) hijos.push(h('div', {class: 'kpi-sub'}, cfg.sub));
   if (u && u.cambio != null && u.cambio !== 0) {
     const t = cfg.tipo === 'pct' ? 'pt' : cfg.tipo === 'dur' ? 'seg' : null;
-    hijos.push(h('div', {class: 'delta ' + (u.cambio > 0 ? 'up' : 'down')}, (u.cambio > 0 ? '▲ ' : '▼ ') + fmt(Math.abs(u.cambio), t) + ' desde la lectura anterior'));
+    hijos.push(h('div', {class: 'delta ' + (u.cambio > 0 ? 'up' : 'down')}, (u.cambio > 0 ? '▲ ' : '▼ ') + fmt(Math.abs(u.cambio), t) + ' · última lectura'));
   }
-  return h('div', {class: 'card kpi'}, hijos);
+  return h('div', {class: 'card kpi', style: '--ac:' + (cfg.color || 'var(--blue)')}, hijos);
 }
 /* ============ color de tendencia ============ */
 /* Las gráficas de tiempo se pintan según lo que hace el dato: verde si sube, rojo si baja y verde intenso si la subida es muy fuerte. */
@@ -1781,11 +1835,12 @@ function widgetHito() {
   const llegada = ganados > 0 ? new Date(base.getTime() + Math.ceil(falta / (ganados / 28)) * 864e5) : null;
   const fechaLlegada = llegada ? llegada.getDate() + ' ' + MESES[llegada.getMonth()] + (llegada.getFullYear() !== base.getFullYear() ? ' ' + llegada.getFullYear() : '') : null;
   const fin0 = C * (1 - subs / meta);
-  const arco = h('circle', {class: 'ring-arc', cx: 66, cy: 66, r: R, fill: 'none', style: 'stroke:var(--red)', 'stroke-width': 14, 'stroke-linecap': 'round', 'stroke-dasharray': C, 'stroke-dashoffset': sinMovimiento() ? fin0 : C, transform: 'rotate(-90 66 66)'});
+  const arco = h('circle', {class: 'ring-arc', cx: 66, cy: 66, r: R, fill: 'none', style: 'stroke:url(#hito-g)', 'stroke-width': 14, 'stroke-linecap': 'round', 'stroke-dasharray': C, 'stroke-dashoffset': sinMovimiento() ? fin0 : C, transform: 'rotate(-90 66 66)'});
   if (!sinMovimiento()) requestAnimationFrame(() => requestAnimationFrame(() => arco.setAttribute('stroke-dashoffset', fin0)));
   return h('div', {class: 'w-hito'},
     h('svg', {viewBox: '0 0 132 132', role: 'img', 'aria-label': 'Próximo hito: ' + fmt((subs / meta) * 100, 'pct') + ' del camino a ' + nfEntero.format(meta) + ' suscriptores'},
-      h('circle', {cx: 66, cy: 66, r: R, fill: 'none', style: 'stroke:var(--red);opacity:.18', 'stroke-width': 14}), arco,
+      h('defs', {}, h('linearGradient', {id: 'hito-g', x1: 0, y1: 0, x2: 1, y2: 1}, h('stop', {offset: '0', 'stop-color': '#0a84ff'}), h('stop', {offset: '1', 'stop-color': '#bf5af2'}))),
+      h('circle', {cx: 66, cy: 66, r: R, fill: 'none', style: 'stroke:var(--fill-2)', 'stroke-width': 14}), arco,
       h('text', {class: 'w-hito-pct', x: 66, y: 66, 'text-anchor': 'middle', 'dominant-baseline': 'central'}, Math.round((subs / meta) * 100) + ' %')),
     h('div', {class: 'w-hito-txt'},
       h('span', {class: 'k'}, 'Próximo hito'),
@@ -2353,8 +2408,8 @@ function cifrasClave() {
   const celda = (k, v, sub, cls, fn) => h('button', {type: 'button', class: 'cifra', onclick: fn}, h('span', {class: 'kpi-lbl'}, k), h('span', {class: 'cifra-v'}, v), sub ? h('span', {class: 'cifra-s' + (cls ? ' ' + cls : '')}, sub) : null);
   return h('div', {class: 'cifras'},
     celda('Suscriptores', subs != null ? fmt(subs, 'entero') : '—', gan > 0 ? '+' + fmt(gan, 'entero') + ' en 28 días' : 'YouTube', gan > 0 ? 'sube' : '', () => ir('youtube')),
-    celda('Visualizaciones', v28 != null ? fmt(v28) : '—', pct != null ? (pct >= 0 ? '+' : '') + pct + ' % frente a los 28 días anteriores' : 'Últimos 28 días', pct == null ? '' : pct >= 0 ? 'sube' : 'baja', () => ir('youtube')),
-    celda('Último vídeo', typeof x === 'number' && Number.isFinite(x) ? '×' + x.toLocaleString('es-ES', {maximumFractionDigits: 1}) : '—', ult ? titLimpio(ult.titulo) : 'Sin vídeos', typeof x === 'number' ? (x >= 1 ? 'sube' : 'baja') : '', () => { if (ult) abreFicha(ult); }));
+    celda('Visualizaciones', v28 != null ? fmt(v28) : '—', pct != null ? (pct > 999 ? '×' + nfEntero.format(Math.round(v28 / v28a)) : (pct >= 0 ? '+' : '') + pct + ' %') + ' frente a los 28 días antes' : 'Últimos 28 días', pct == null ? '' : pct >= 0 ? 'sube' : 'baja', () => ir('youtube')),
+    celda('Último vídeo', typeof x === 'number' && Number.isFinite(x) ? h('span', {class: x >= 1 ? 'sube' : 'baja'}, '×' + x.toLocaleString('es-ES', {maximumFractionDigits: 1}), h('small', {}, ' lo normal')) : '—', ult ? titLimpio(ult.titulo) : 'Sin vídeos', '', () => { if (ult) abreFicha(ult); }));
 }
 function tarjetaSubs() {
   const ganY = val('YouTube.suscriptores_ganados.28d'), ganF = val('Facebook.seguidores_nuevos.30d');
