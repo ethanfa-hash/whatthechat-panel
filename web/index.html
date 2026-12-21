@@ -1005,7 +1005,7 @@ svg [class*="rej"], .c48-rej { stroke: var(--line) !important; }
 @media (max-width: 600px) {
   body { margin: 0; }
   .app { padding-top: 0; }
-  .top { position: sticky; top: 0; z-index: 35; width: 100vw; box-sizing: border-box; margin-left: calc(50% - 50vw); padding: calc(env(safe-area-inset-top, 0px) + 10px) max(20px, env(safe-area-inset-left, 0px)) 10px;
+  .top { position: sticky; top: 0; z-index: 35; width: 100vw; box-sizing: border-box; margin-left: calc(50% - 50vw); padding: calc(env(safe-area-inset-top, 0px) + 18px) max(20px, env(safe-area-inset-left, 0px)) 10px;
     background: color-mix(in srgb, var(--bg) 82%, transparent); -webkit-backdrop-filter: saturate(170%) blur(22px); backdrop-filter: saturate(170%) blur(22px); box-shadow: 0 1px 0 var(--sep); }
   .top .eyebrow { font-size: 11px; }
   .top .large-title { font-size: 22px; }
@@ -1014,6 +1014,8 @@ svg [class*="rej"], .c48-rej { stroke: var(--line) !important; }
   .top .lede:empty, .top .aviso-datos[hidden] { display: none; }
   body::before { display: none; }
 }
+/* Abierta desde el icono de la pantalla de inicio: margen mínimo bajo la isla y la hora, aunque el iPhone no informe del hueco. */
+@media (max-width: 600px) and (display-mode: standalone) { .top { padding-top: max(calc(env(safe-area-inset-top, 0px) + 18px), 68px); } }
 </style>
 <script>
 /* Tema elegido con el logotipo en una visita anterior: se aplica antes de pintar para que no parpadee. */
