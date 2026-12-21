@@ -967,6 +967,10 @@ svg [class*="rej"], .c48-rej { stroke: var(--line) !important; }
 .kpi .delta { align-self: flex-start; margin-top: 4px; padding: 3px 9px; border-radius: 999px; font-size: 11.5px; }
 .kpi .delta.up { background: color-mix(in srgb, var(--sube) 15%, transparent); }
 .kpi .delta.down { background: color-mix(in srgb, var(--baja) 15%, transparent); }
+/* En tarjetas estrechas (dos por fila en el iPhone) la pastilla no cabe entera: se queda solo la cifra. */
+.kpi { container-type: inline-size; }
+.kpi .delta { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+@container (max-width: 210px) { .kpi .delta-suf { display: none; } }
 /* Cifras de arriba del resumen. */
 .cifra { gap: 6px; padding: 18px 20px; transition: background .2s ease; }
 .cifra:hover { background: color-mix(in srgb, var(--label) 4%, var(--card)); }
@@ -1250,7 +1254,7 @@ function kpi(cfg) {
   if (cfg.sub) hijos.push(h('div', {class: 'kpi-sub'}, cfg.sub));
   if (u && u.cambio != null && u.cambio !== 0) {
     const t = cfg.tipo === 'pct' ? 'pt' : cfg.tipo === 'dur' ? 'seg' : null;
-    hijos.push(h('div', {class: 'delta ' + (u.cambio > 0 ? 'up' : 'down')}, (u.cambio > 0 ? '▲ ' : '▼ ') + fmt(Math.abs(u.cambio), t) + ' · última lectura'));
+    hijos.push(h('div', {class: 'delta ' + (u.cambio > 0 ? 'up' : 'down')}, (u.cambio > 0 ? '▲ ' : '▼ ') + fmt(Math.abs(u.cambio), t), h('span', {class: 'delta-suf'}, ' · última lectura')));
   }
   return h('div', {class: 'card kpi', style: '--ac:' + (cfg.color || 'var(--blue)')}, hijos);
 }
@@ -2661,7 +2665,7 @@ function tarjetaPrevision() {
   const cab = h('div', {class: 'prev-cab'},
     h('div', {}, h('div', {class: 'kpi-lbl'}, 'Lo que llevarás ganado el ' + dL(p.fin)), h('div', {class: 'kpi-val prev-total'}, '≈ ' + eur(c.total)),
       h('div', {class: 'kpi-sub'}, 'Entre ' + eur(c.bajo) + ' y ' + eur(c.alto)),
-      h('div', {class: 'kpi-sub prev-fechas'}, 'Cuenta desde el ' + dN(p.desde) + ' (primer día monetizado)' + (p.hasta_confirmado ? ' · ingresos actualizados hasta el ' + dN(p.hasta_confirmado) : ''))),
+      h('div', {class: 'kpi-sub prev-fechas'}, 'Cuenta desde ' + dN(p.desde) + (p.hasta_confirmado ? ' · Actualizado hasta ' + dN(p.hasta_confirmado) : ''))),
     h('div', {class: 'prev-pasos'},
       ...[['Shorts al día', 's'], ['Vídeos largos al día', 'l']].map(([txt, k]) => h('div', {class: 'prev-paso'}, h('span', {class: 'foot'}, txt),
         h('div', {class: 'prev-ctl'},
